@@ -224,9 +224,14 @@ class Ship {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
     const NOSE = 21;
-    const ox = this.x + Math.cos(this.angle) * NOSE;
-    const oy = this.y + Math.sin(this.angle) * NOSE;
-    return [new Bullet(ox, oy, this.angle)];
+    const cos = Math.cos(this.angle);
+    const sin = Math.sin(this.angle);
+    const offsets = tripleTimer > 0 ? [-TRIPLE_OFFSET, 0, TRIPLE_OFFSET] : [0];
+    return offsets.map(offset => new Bullet(
+      this.x + cos * NOSE - sin * offset,
+      this.y + sin * NOSE + cos * offset,
+      this.angle
+    ));
   }
 
   draw() {
@@ -237,7 +242,8 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = speedTimer > 0 ? '#4de2ff' : '#fff';
+    ctx.strokeStyle = tripleTimer > 0 ? POWERUP_STYLES.triple.color
+      : speedTimer > 0 ? POWERUP_STYLES.speed.color : '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -264,11 +270,18 @@ class Ship {
   }
 }
 
-// ── Power-up de velocidad ─────────────────────────────────────────────────────
+// ── Power-ups ─────────────────────────────────────────────────────────────────
 const SPEED_DURATION = 5;
 const SPEED_MULTIPLIER = 2;
+const TRIPLE_DURATION = 5;
+const TRIPLE_OFFSET = 8;
 const POWERUP_DROP_CHANCE = 0.15;
 const POWERUP_TTL = 10;
+
+const POWERUP_STYLES = {
+  speed:  { color: '#4de2ff', glyph: '»' },
+  triple: { color: '#ffd166', glyph: '≡' },
+};
 
 class PowerUp {
   constructor(x, y) {
@@ -280,6 +293,7 @@ class PowerUp {
     this.vy = Math.sin(angle) * speed;
     this.radius = 10;
     this.ttl = POWERUP_TTL;
+    this.type = Math.random() < 0.5 ? 'speed' : 'triple';
     this.dead = false;
   }
 
@@ -293,9 +307,11 @@ class PowerUp {
   draw() {
     if (this.ttl < 2 && Math.floor(this.ttl * 6) % 2 === 0) return;
 
+    const { color, glyph } = POWERUP_STYLES[this.type];
+
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.strokeStyle = '#4de2ff';
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, -this.radius);
@@ -305,11 +321,11 @@ class PowerUp {
     ctx.closePath();
     ctx.stroke();
 
-    ctx.fillStyle = '#4de2ff';
+    ctx.fillStyle = color;
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('»', 0, 1);
+    ctx.fillText(glyph, 0, 1);
     ctx.restore();
   }
 }
@@ -352,6 +368,7 @@ let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
 let speedTimer;
+let tripleTimer;
 let shootingStarTimer;
 
 function spawnAsteroids(count) {
@@ -377,6 +394,7 @@ function initGame() {
   level  = 1;
   state  = 'playing';
   speedTimer = 0;
+  tripleTimer = 0;
   shootingStarTimer = SHOOTING_STAR_INTERVAL;
   spawnAsteroids(4);
 }
@@ -387,6 +405,7 @@ function nextLevel() {
   particles = [];
   powerUps  = [];
   speedTimer = 0;
+  tripleTimer = 0;
   shootingStarTimer = SHOOTING_STAR_INTERVAL;
   asteroids = asteroids.filter(a => !(a instanceof ShootingStar));
   ship.reset();
@@ -401,6 +420,7 @@ function killShip() {
   explode(ship.x, ship.y, 14);
   ship.dead = true;
   speedTimer = 0;
+  tripleTimer = 0;
   lives--;
   if (lives <= 0) {
     state = 'gameover';
@@ -432,6 +452,7 @@ function update(dt) {
   }
 
   if (speedTimer > 0) speedTimer = Math.max(0, speedTimer - dt);
+  if (tripleTimer > 0) tripleTimer = Math.max(0, tripleTimer - dt);
 
   shootingStarTimer -= dt;
   if (shootingStarTimer <= 0) {
@@ -458,7 +479,8 @@ function update(dt) {
   for (const p of powerUps) {
     if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
       p.dead = true;
-      speedTimer = SPEED_DURATION;
+      if (p.type === 'speed') speedTimer = SPEED_DURATION;
+      else tripleTimer = TRIPLE_DURATION;
       explode(p.x, p.y, 6);
     }
   }
@@ -529,8 +551,14 @@ function drawHUD() {
 
   if (speedTimer > 0) {
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#4de2ff';
+    ctx.fillStyle = POWERUP_STYLES.speed.color;
     ctx.fillText(`VELOCIDAD ${speedTimer.toFixed(1)}s`, W - 14, 46);
+  }
+
+  if (tripleTimer > 0) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = POWERUP_STYLES.triple.color;
+    ctx.fillText(`TRIPLE ${tripleTimer.toFixed(1)}s`, W - 14, speedTimer > 0 ? 66 : 46);
   }
 }
 

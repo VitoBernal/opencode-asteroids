@@ -45,4 +45,5 @@ Luego visita `http://localhost:3000`.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Power-up de velocidad: se suelta al destruir asteroides y duplica la aceleración de la nave durante 5 segundos
+- Power-up de triple disparo: se suelta al azar junto al de velocidad y dispara 3 balas paralelas en línea recta durante 5 segundos
 - Estrella fugaz: aparece cada 6 segundos, cruza el campo a gran velocidad y desaparece a los 4 segundos sin fragmentarse
