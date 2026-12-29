@@ -29,6 +29,138 @@ const dist  = (a, b)   => Math.hypot(a.x - b.x, a.y - b.y);
 const rand  = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
+// ── Skins ─────────────────────────────────────────────────────────────────────
+const SKINS = [
+  {
+    id: 'clasica',
+    name: 'Clásica',
+    stroke: '#fff',
+    fill: null,
+    flame: 'rgba(255, 130, 0, 0.85)',
+    glow: null,
+    flameOrigin: -8,
+    vertices: [[20, 0], [-12, -9], [-7, 0], [-12, 9]],
+  },
+  {
+    id: 'neon',
+    name: 'Neón',
+    stroke: '#4de2ff',
+    fill: 'rgba(77, 226, 255, 0.10)',
+    flame: 'rgba(255, 70, 210, 0.9)',
+    glow: '#4de2ff',
+    flameOrigin: -11,
+    vertices: [[22, 0], [-10, -11], [-4, -3], [-14, 0], [-4, 3], [-10, 11]],
+  },
+  {
+    id: 'interceptor',
+    name: 'Interceptor',
+    stroke: '#ffc44d',
+    fill: 'rgba(255, 196, 77, 0.12)',
+    flame: 'rgba(255, 100, 30, 0.9)',
+    glow: null,
+    flameOrigin: -10,
+    vertices: [[20, 0], [-6, -6], [-14, -12], [-10, 0], [-14, 12], [-6, 6]],
+  },
+  {
+    id: 'fantasma',
+    name: 'Fantasma',
+    stroke: '#6bff9e',
+    fill: 'rgba(107, 255, 158, 0.08)',
+    flame: 'rgba(107, 255, 158, 0.75)',
+    glow: '#6bff9e',
+    flameOrigin: -11,
+    vertices: [[20, 0], [-8, -8], [-13, 0], [-8, 8]],
+  },
+  {
+    id: 'dragon',
+    name: 'Dragón',
+    stroke: '#ff5a5f',
+    fill: 'rgba(255, 90, 95, 0.14)',
+    flame: 'rgba(255, 200, 60, 0.9)',
+    glow: null,
+    flameOrigin: -9,
+    vertices: [
+      [21, 0], [4, -5], [-5, -13], [-8, -6], [-14, -9],
+      [-8, 0], [-14, 9], [-8, 6], [-5, 13], [4, 5],
+    ],
+  },
+];
+
+const SKIN_STORAGE_KEY = 'asteroids.skin';
+const skinButtons = new Map();
+
+function loadSkin() {
+  let id = null;
+  try { id = localStorage.getItem(SKIN_STORAGE_KEY); } catch (_) {}
+  return SKINS.find(s => s.id === id) || SKINS[0];
+}
+
+let activeSkin = loadSkin();
+
+function syncSkinButtons() {
+  for (const [id, button] of skinButtons)
+    button.setAttribute('aria-pressed', String(id === activeSkin.id));
+}
+
+function setSkin(id) {
+  const skin = SKINS.find(s => s.id === id);
+  if (!skin) return;
+  activeSkin = skin;
+  try { localStorage.setItem(SKIN_STORAGE_KEY, skin.id); } catch (_) {}
+  syncSkinButtons();
+}
+
+function traceShipShape(skin, scale = 1) {
+  ctx.beginPath();
+  skin.vertices.forEach(([x, y], i) => {
+    if (i === 0) ctx.moveTo(x * scale, y * scale);
+    else ctx.lineTo(x * scale, y * scale);
+  });
+  ctx.closePath();
+}
+
+function skinPreview(skin) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '-18 -14 44 28');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const poly = document.createElementNS(ns, 'polygon');
+  poly.setAttribute('points', skin.vertices.map(([x, y]) => `${x},${y}`).join(' '));
+  poly.setAttribute('fill', skin.fill || 'none');
+  poly.setAttribute('stroke', skin.stroke);
+  poly.setAttribute('stroke-width', '1.5');
+  poly.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(poly);
+  return svg;
+}
+
+function buildSkinPicker() {
+  const bar = document.getElementById('skins');
+  if (!bar) return;
+
+  const label = document.createElement('span');
+  label.className = 'skins-label';
+  label.textContent = 'SKINS:';
+  bar.appendChild(label);
+
+  for (const skin of SKINS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.appendChild(skinPreview(skin));
+    button.appendChild(document.createTextNode(skin.name));
+    button.addEventListener('click', () => {
+      setSkin(skin.id);
+      button.blur();
+    });
+    skinButtons.set(skin.id, button);
+    bar.appendChild(button);
+  }
+  syncSkinButtons();
+}
+
+buildSkinPicker();
+
 // ── Bullet ────────────────────────────────────────────────────────────────────
 class Bullet {
   constructor(x, y, angle) {
@@ -234,29 +366,50 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
+    const skin = activeSkin;
+    const boosted = speedTimer > 0;
+
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = speedTimer > 0 ? '#4de2ff' : '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
+    // Halo del power-up de velocidad sin reemplazar la paleta de la skin
+    if (boosted) {
+      ctx.strokeStyle = '#4de2ff';
+      ctx.lineWidth   = 3.5;
+      ctx.shadowColor = '#4de2ff';
+      ctx.shadowBlur  = 10;
+      traceShipShape(skin);
+      ctx.stroke();
+      ctx.lineWidth   = 1.5;
+      ctx.shadowBlur  = 0;
+    }
+
+    if (skin.glow) {
+      ctx.shadowColor = skin.glow;
+      ctx.shadowBlur  = 8;
+    }
+
+    if (skin.fill) {
+      traceShipShape(skin);
+      ctx.fillStyle = skin.fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = skin.stroke;
+    traceShipShape(skin);
     ctx.stroke();
 
     // Llama del propulsor
     if (this.thrusting && Math.random() > 0.35) {
+      const ox = skin.flameOrigin;
+      ctx.shadowBlur  = 0;
+      ctx.strokeStyle = boosted ? '#4de2ff' : skin.flame;
       ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+      ctx.moveTo(ox, -4);
+      ctx.lineTo(ox - rand(6, 14), 0);
+      ctx.lineTo(ox,  4);
       ctx.stroke();
     }
 
@@ -501,15 +654,10 @@ function drawLifeIcon(x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = activeSkin.stroke;
   ctx.lineWidth   = 1.2;
   ctx.lineJoin    = 'round';
-  ctx.beginPath();
-  ctx.moveTo( 9,  0);
-  ctx.lineTo(-6, -5);
-  ctx.lineTo(-3,  0);
-  ctx.lineTo(-6,  5);
-  ctx.closePath();
+  traceShipShape(activeSkin, 0.45);
   ctx.stroke();
   ctx.restore();
 }

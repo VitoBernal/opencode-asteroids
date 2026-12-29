@@ -9,18 +9,47 @@
     body {
       background: #000;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 16px;
       height: 100vh;
     }
     canvas {
       display: block;
       border: 1px solid #222;
     }
+    #skins {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .skins-label {
+      color: #666;
+      font: 12px monospace;
+      margin-right: 4px;
+    }
+    #skins button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #0b0b0b;
+      border: 1px solid #333;
+      color: #aaa;
+      font: 12px monospace;
+      cursor: pointer;
+    }
+    #skins button:hover { border-color: #666; color: #fff; }
+    #skins button[aria-pressed="true"] { border-color: #4de2ff; color: #fff; }
+    #skins svg { width: 36px; height: 24px; }
   </style>
 </head>
 <body>
   <canvas id="canvas" width="800" height="600"></canvas>
+  <div id="skins" aria-label="Skins de la nave"></div>
   <script src="game.js"></script>
 </body>
 </html>
