@@ -62,12 +62,18 @@ const RADII  = [0, 16, 30, 50];   // por tamaño 1, 2, 3
 const SPEEDS = [0, 85, 55, 32];   // velocidad base por tamaño
 const POINTS = [0, 100, 50, 20];  // puntos por tamaño
 
+const SHOOTING_STAR_SPEED = 290;
+const SHOOTING_STAR_TTL = 4;
+const SHOOTING_STAR_INTERVAL = 6;
+const SHOOTING_STAR_POINTS = 150;
+
 class Asteroid {
   constructor(x, y, size = 3) {
     this.x    = x;
     this.y    = y;
     this.size = size;
     this.radius = RADII[size];
+    this.points = POINTS[size];
     this.dead = false;
 
     const angle = rand(0, Math.PI * 2);
@@ -108,6 +114,61 @@ class Asteroid {
     ctx.strokeStyle = '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
+    ctx.beginPath();
+    ctx.moveTo(this.verts[0][0], this.verts[0][1]);
+    for (let i = 1; i < this.verts.length; i++)
+      ctx.lineTo(this.verts[i][0], this.verts[i][1]);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ── Estrella fugaz ────────────────────────────────────────────────────────────
+class ShootingStar extends Asteroid {
+  constructor() {
+    const fromLeft = Math.random() < 0.5;
+    const x = fromLeft ? 0 : W;
+    const y = rand(0, H);
+    const angle = fromLeft ? rand(-0.55, 0.55) : Math.PI + rand(-0.55, 0.55);
+
+    super(x, y, 1);
+    this.radius = 14;
+    this.points = SHOOTING_STAR_POINTS;
+    this.vx = Math.cos(angle) * SHOOTING_STAR_SPEED;
+    this.vy = Math.sin(angle) * SHOOTING_STAR_SPEED;
+    this.ttl = SHOOTING_STAR_TTL;
+  }
+
+  update(dt) {
+    super.update(dt);
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  split() {
+    return [];
+  }
+
+  draw() {
+    const alpha = Math.max(0, this.ttl / SHOOTING_STAR_TTL);
+    const dirX = this.vx / SHOOTING_STAR_SPEED;
+    const dirY = this.vy / SHOOTING_STAR_SPEED;
+    const TRAIL = 65;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 210, 90, ${(alpha * 0.7).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y);
+    ctx.lineTo(this.x - dirX * TRAIL, this.y - dirY * TRAIL);
+    ctx.stroke();
+
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+    ctx.strokeStyle = `rgba(255, 235, 160, ${alpha.toFixed(2)})`;
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(this.verts[0][0], this.verts[0][1]);
     for (let i = 1; i < this.verts.length; i++)
@@ -291,6 +352,7 @@ let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
 let speedTimer;
+let shootingStarTimer;
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -315,6 +377,7 @@ function initGame() {
   level  = 1;
   state  = 'playing';
   speedTimer = 0;
+  shootingStarTimer = SHOOTING_STAR_INTERVAL;
   spawnAsteroids(4);
 }
 
@@ -324,6 +387,8 @@ function nextLevel() {
   particles = [];
   powerUps  = [];
   speedTimer = 0;
+  shootingStarTimer = SHOOTING_STAR_INTERVAL;
+  asteroids = asteroids.filter(a => !(a instanceof ShootingStar));
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -359,6 +424,7 @@ function update(dt) {
     particles.forEach(p => p.update(dt));
     particles = particles.filter(p => !p.dead);
     asteroids.forEach(a => a.update(dt));
+    asteroids = asteroids.filter(a => !a.dead);
     powerUps.forEach(p => p.update(dt));
     powerUps = powerUps.filter(p => !p.dead);
     if (deadTimer <= 0) { state = 'playing'; ship.reset(); }
@@ -366,6 +432,13 @@ function update(dt) {
   }
 
   if (speedTimer > 0) speedTimer = Math.max(0, speedTimer - dt);
+
+  shootingStarTimer -= dt;
+  if (shootingStarTimer <= 0) {
+    if (!asteroids.some(a => a instanceof ShootingStar))
+      asteroids.push(new ShootingStar());
+    shootingStarTimer = SHOOTING_STAR_INTERVAL;
+  }
 
   // Disparar
   if (pressed('Space')) {
@@ -398,7 +471,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += a.points;
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
         if (powerUps.length === 0 && Math.random() < POWERUP_DROP_CHANCE)
@@ -419,8 +492,8 @@ function update(dt) {
     }
   }
 
-  // Nivel completado
-  if (asteroids.length === 0) nextLevel();
+  // Las estrellas fugaces no impiden avanzar de nivel
+  if (asteroids.every(a => a instanceof ShootingStar)) nextLevel();
 }
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
