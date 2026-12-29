@@ -39,6 +39,10 @@ Luego visita `http://localhost:3000`.
 | Pequeño        | 100    |
 | Estrella fugaz | 150    |
 
+## Skins
+
+Debajo del canvas hay una barra para cambiar la apariencia de la nave en cualquier momento: **Clásica**, **Neón**, **Interceptor**, **Fantasma** y **Dragón**. La selección se guarda en el navegador y se aplica también a los iconos de vidas. Es puramente visual: no altera la hitbox ni el disparo.
+
 ## Características
 
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
@@ -46,3 +50,4 @@ Luego visita `http://localhost:3000`.
 - Partículas de explosión al destruir asteroides
 - Power-up de velocidad: se suelta al destruir asteroides y duplica la aceleración de la nave durante 5 segundos
 - Estrella fugaz: aparece cada 6 segundos, cruza el campo a gran velocidad y desaparece a los 4 segundos sin fragmentarse
+- Skins de nave seleccionables y persistentes
